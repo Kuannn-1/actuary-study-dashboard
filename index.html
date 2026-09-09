@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>精算師 2 年學習 Dashboard v2</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#20232a;--muted:#6b7280;--line:#e5e7eb;--accent:#5b67d8;--good:#1f9d68;--warn:#d98a18;--danger:#d9534f}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.container{max-width:1100px;margin:auto;padding:24px 16px 60px}
+header{background:linear-gradient(135deg,#5b67d8,#7b6fd0);color:white;border-radius:22px;padding:28px 24px;margin-bottom:18px;box-shadow:0 10px 30px #5b67d81f}
+h1{margin:0 0 8px;font-size:28px}.subtitle{opacity:.9}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.stat{background:#ffffff20;border:1px solid #ffffff30;border-radius:14px;padding:13px}.stat b{font-size:22px;display:block}.tabs{display:flex;gap:8px;overflow:auto;margin:14px 0}.tab{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;white-space:nowrap;cursor:pointer}.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.section{display:none}.section.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 4px 16px #00000008}
+h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:14px 0 8px}.muted{color:var(--muted);font-size:14px}
+.progress{height:10px;background:#eef0f4;border-radius:99px;overflow:hidden;margin:10px 0}.bar{height:100%;background:var(--accent);width:0;transition:.25s}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.phase{display:grid;grid-template-columns:120px 1fr 80px;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}.phase:last-child{border:0}
+.badge{font-size:12px;padding:5px 8px;border-radius:8px;background:#eef0ff;color:#4c56bd;font-weight:700}
+.checklist label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f0f1f3}.checklist label:last-child{border:0}input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin-top:2px}
+.book{display:flex;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}.book:last-child{border:0}.book small{color:var(--muted);display:block;margin-top:3px}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:#fff}textarea{min-height:100px;resize:vertical}
+button.action{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:9px 13px;cursor:pointer}.danger{background:#fff0ef!important;color:var(--danger)!important;border:1px solid #ffd7d4!important}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}
+.footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr)}.phase{grid-template-columns:1fr}.phase .pct{display:none}.row{align-items:flex-start;flex-direction:column;gap:4px}h1{font-size:24px}}
+</style>
+</head>
+<body><noscript><div style="background:#fff0ef;color:#9b1c1c;padding:12px;margin:12px;border-radius:10px">此檔案需要啟用 JavaScript 才能使用互動功能。請用 Safari/Chrome 開啟，不要用預覽模式。</div></noscript>
+<div class="container">
+<header>
+<h1>🎯 精算師 2 年學習 Dashboard</h1>
+<div class="subtitle">輔大統計資訊三年級 → 畢業前的「基礎補強＋SOA」學習路線</div>
+<div class="grid">
+<div class="stat"><span>總進度</span><b id="overall">0%</b></div>
+<div class="stat"><span>已完成任務</span><b id="done">0</b></div>
+<div class="stat"><span>目前階段</span><b>基礎補強</b></div>
+<div class="stat"><span>每日目標</span><b>1.5–2h</b></div>
+</div>
+</header>
+
+<div class="tabs">
+<button class="tab active" data-tab="roadmap">🗺️ 路線圖</button>
+<button class="tab" data-tab="now">📚 現在讀什麼</button>
+<button class="tab" data-tab="books">📖 書單</button>
+<button class="tab" data-tab="english">🇬🇧 精算英文</button>
+<button class="tab" data-tab="mistakes">❌ 錯題本</button>
+<button class="tab" data-tab="notes">📝 筆記</button>
+</div>
+
+<section id="roadmap" class="section active">
+<div class="card">
+<h2>兩年時間軸</h2>
+<div class="muted">先補基礎，再進入正式精算考試；每個階段完成後再往下一階段走。</div>
+<div class="phase"><div><span class="badge">2026/09–12</span></div><div><b>基礎補強</b><br><span class="muted">微積分＋機率：函數、極限、微分、積分、條件機率、隨機變數、期望值</span></div><div class="pct">基礎</div></div>
+<div class="phase"><div><span class="badge">2027/01–05</span></div><div><b>FM</b><br><span class="muted">利率、現值、年金、貸款、債券、duration、immunization</span></div><div class="pct">考 FM</div></div>
+<div class="phase"><div><span class="badge">2027/06–10</span></div><div><b>P</b><br><span class="muted">機率分布、聯合分布、期望值、變異數、條件期望、計時刷題</span></div><div class="pct">考 P</div></div>
+<div class="phase"><div><span class="badge">2027/11–02</span></div><div><b>統計＋SRM</b><br><span class="muted">數理統計、迴歸、資料分析，銜接 SRM</span></div><div class="pct">考 SRM</div></div>
+<div class="phase"><div><span class="badge">2028/03–07</span></div><div><b>FAM</b><br><span class="muted">生存模型、死亡率、生命年金、壽險、保費、準備金</span></div><div class="pct">考 FAM</div></div>
+<div class="phase"><div><span class="badge">2028/07–畢業</span></div><div><b>PA</b><br><span class="muted">資料分析、統計溝通、案例題與寫作</span></div><div class="pct">準備 PA</div></div>
+</div>
+
+<div class="card">
+<h2>🎯 里程碑</h2>
+<div class="checklist" id="milestones"></div>
+</div>
+</section>
+
+<section id="now" class="section">
+<div class="card">
+<h2>📚 目前階段：2026/09–12</h2>
+<p>目標：把大一基礎補回來，不急著做高難度精算題。</p>
+<h3>每週學習節奏</h3>
+<div class="checklist" id="weekly"></div>
+<h3>四個月核心清單</h3>
+<div class="checklist" id="foundation"></div>
+</div>
+</section>
+
+<section id="books" class="section">
+<div class="card">
+<h2>📖 購書順序</h2>
+<div class="muted">不要一次買完。按照進度逐本購買。</div>
+<div class="book"><div><b>①《微積分學習要訣》25版</b><small>主力：中文講解＋例題＋大量習題，補大一微積分</small></div><span class="badge">現在</span></div>
+<div class="book"><div><b>② 王鼎《機率論》</b><small>主力：從頭建立機率觀念＋大量練習</small></div><span class="badge">現在</span></div>
+<div class="book"><div><b>③《機率數統分章題庫》2/e</b><small>主力：機率與數理統計大量刷題</small></div><span class="badge">之後</span></div>
+<div class="book"><div><b>④《統計學：重點觀念與題解》上下</b><small>主力：統計觀念→例題→題解</small></div><span class="badge">大四</span></div>
+<div class="book"><div><b>⑤ ACTEX FM / P / SRM / FAM / PA</b><small>主力：正式 SOA 考試階段</small></div><span class="badge">依序</span></div>
+</div>
+<div class="card">
+<h2>🧠 做題方法</h2>
+<p><b>觀念 → 例題 → 基礎題 → 中階題 → 綜合題 → 錯題 → 計時題 → 模考</b></p>
+<p class="muted">不要只看懂解答。每題先自己完整寫一次，錯題隔幾天再做。</p>
+</div>
+</section>
+
+<section id="english" class="section">
+<div class="card">
+<h2>🇬🇧 每日 15 分鐘精算英文</h2>
+<p class="muted">不用另外背厚厚的英文單字書；跟著數學一起累積。</p>
+<div class="checklist" id="vocab"></div>
+<h3>每日任務</h3>
+<div class="checklist" id="engdaily"></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<div class="card">
+<h2>❌ 錯題本</h2>
+<p class="muted">記錄「為什麼錯」，不要只抄答案。</p>
+<input id="mistakeTitle" type="text" placeholder="題目／章節，例如：條件機率 第12題">
+<br><br>
+<textarea id="mistakeText" placeholder="錯在哪裡？正確思路是什麼？下次看到什麼關鍵字要想到哪個方法？"></textarea>
+<br><br>
+<button class="action" id="addMistakeBtn">＋加入錯題</button>
+<div id="mistakeList" style="margin-top:15px"></div>
+</div>
+</section>
+
+<section id="notes" class="section">
+<div class="card">
+<h2>📝 我的學習筆記</h2>
+<textarea id="notesBox" placeholder="記錄今天學到的觀念、問題、下次要複習的地方……"></textarea>
+<p class="muted">內容會自動儲存在這台裝置的瀏覽器。</p>
+<button class="action danger" id="clearAllBtn">清除所有本機進度</button>
+</div>
+</section>
+
+<div class="footer">學習計畫是建議路線；實際 SOA syllabus、考試日期與教材版本，報考前請以 SOA 官方資訊為準。</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const tasks={
+milestones:[
+"完成基礎微積分：函數、極限、微分、積分",
+"完成機率基礎：條件機率、Bayes、隨機變數、期望值、變異數",
+"FM 模擬考達到穩定通過水準","正式通過 FM","P 題庫完成第一輪","正式通過 P",
+"統計／數理統計基礎補齊","開始 SRM 正式準備","完成 FAM 第一輪","開始 PA 案例題與寫作"],
+weekly:["平日：觀念 45 分鐘","平日：題目 45 分鐘","平日：錯題整理 15 分鐘","平日：精算英文 15 分鐘","週末：至少 2 小時純刷題","每週：回做上週錯題"],
+foundation:["函數與圖形","指數與對數","極限","微分與微分應用","積分與積分應用","排列組合","基本機率","條件機率","Bayes 定理","離散隨機變數","連續隨機變數","PMF／PDF／CDF","期望值","變異數與標準差","常見分布：Binomial／Poisson／Normal／Exponential"],
+vocab:["Random Variable — 隨機變數","Conditional Probability — 條件機率","Expected Value — 期望值","Variance — 變異數","Standard Deviation — 標準差","Probability Density Function — 機率密度函數","Cumulative Distribution Function — 累積分布函數","Joint Distribution — 聯合分布","Present Value — 現值","Annual Effective Interest Rate — 年有效利率"],
+engdaily:["看 1 題英文 P／FM 題目，不先翻成中文","圈出條件、數字與關鍵字","用自己的話說出題目在問什麼","把今天遇到的 3 個英文術語寫下來"]
+};
+let state={checks:{},mistakes:[],notes:""};
+try{const s=JSON.parse(localStorage.getItem("actuaryDashV2")||"null");if(s&&typeof s==="object")state=Object.assign(state,s)}catch(e){}
+state.checks=state.checks&&typeof state.checks==="object"?state.checks:{};
+state.mistakes=Array.isArray(state.mistakes)?state.mistakes:[];
+state.notes=typeof state.notes==="string"?state.notes:"";
+function save(){try{localStorage.setItem("actuaryDashV2",JSON.stringify(state))}catch(e){}}
+function renderChecks(id){
+ const el=document.getElementById(id); if(!el)return;
+ el.innerHTML="";
+ tasks[id].forEach((t,i)=>{
+  const key=id+"_"+i, label=document.createElement("label");
+  const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!state.checks[key]; cb.dataset.key=key;
+  const span=document.createElement("span"); span.textContent=t;
+  label.append(cb,span); el.appendChild(label);
+ });
+}
+function updateStats(){
+ let total=0,done=0;
+ Object.keys(tasks).forEach(k=>{total+=tasks[k].length;tasks[k].forEach((_,i)=>{if(state.checks[k+"_"+i])done++})});
+ const o=document.getElementById("overall"),d=document.getElementById("done");
+ if(o)o.textContent=Math.round(done/total*100)+"%"; if(d)d.textContent=done;
+}
+function renderMistakes(){
+ const el=document.getElementById("mistakeList");if(!el)return;el.innerHTML="";
+ state.mistakes.forEach((m,i)=>{
+  const box=document.createElement("div");box.className="card";
+  const row=document.createElement("div");row.className="row";
+  const b=document.createElement("b");b.textContent=m.title;
+  const btn=document.createElement("button");btn.type="button";btn.className="action danger";btn.dataset.delete=i;btn.textContent="刪除";
+  row.append(b,btn);
+  const p=document.createElement("p");p.textContent=m.text;
+  const sm=document.createElement("small");sm.className="muted";sm.textContent=m.date;
+  box.append(row,p,sm);el.appendChild(box);
+ });
+}
+function showTab(name,btn){
+ document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+ const s=document.getElementById(name);if(s)s.classList.add("active");
+}
+document.addEventListener("click",function(e){
+ const tab=e.target.closest(".tab");
+ if(tab){e.preventDefault();showTab(tab.dataset.tab,tab);return}
+ const add=e.target.closest("#addMistakeBtn");
+ if(add){
+  e.preventDefault();
+  const t=document.getElementById("mistakeTitle"),x=document.getElementById("mistakeText");
+  const title=t?t.value.trim():"",text=x?x.value.trim():"";
+  if(!title&&!text){alert("請先輸入題目／章節或錯題內容。");return}
+  state.mistakes.unshift({title:title||"未命名錯題",text:text||"",date:new Date().toLocaleDateString("zh-TW")});
+  if(t)t.value="";if(x)x.value="";save();renderMistakes();showTab("mistakes",document.querySelector('[data-tab="mistakes"]'));return
+ }
+ const del=e.target.closest("[data-delete]");
+ if(del){state.mistakes.splice(Number(del.dataset.delete),1);save();renderMistakes();return}
+ const clear=e.target.closest("#clearAllBtn");
+ if(clear){if(confirm("確定要清除所有本機進度、錯題與筆記嗎？")){localStorage.removeItem("actuaryDashV2");location.reload()}return}
+});
+document.addEventListener("change",function(e){
+ if(e.target.matches('input[type="checkbox"][data-key]')){state.checks[e.target.dataset.key]=e.target.checked;save();updateStats()}
+});
+const notes=document.getElementById("notesBox");
+if(notes){notes.value=state.notes;notes.addEventListener("input",function(){state.notes=this.value;save()})}
+Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();
+document.documentElement.dataset.js="ok";
+})();
+</script>
+</body>
+</html>
