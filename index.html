@@ -220,7 +220,12 @@ document.addEventListener("click",function(e){
  }
  const edit=e.target.closest("[data-edit]");if(edit){const m=state.mistakes[Number(edit.dataset.edit)];document.getElementById("mistakeTitle").value=m.title;document.getElementById("mistakeText").value=m.text;document.getElementById("mistakeEditIndex").value=edit.dataset.edit;document.getElementById("addMistakeBtn").textContent="儲存錯題";return}
  const del=e.target.closest("[data-delete]");
- if(del){state.mistakes.splice(Number(del.dataset.delete),1);save();renderMistakes();return}
+ if(del){const index=Number(del.dataset.delete),mistake=state.mistakes[index];if(!mistake)return;
+  if(!confirm("確定要刪除這筆錯題嗎？\n標題："+(mistake.title||"未命名錯題")))return;
+  const editIndex=document.getElementById("mistakeEditIndex");
+  if(editIndex.value!==""&&Number(editIndex.value)===index){document.getElementById("mistakeTitle").value="";document.getElementById("mistakeText").value="";editIndex.value="";document.getElementById("addMistakeBtn").textContent="＋加入錯題"}
+  else if(editIndex.value!==""&&Number(editIndex.value)>index)editIndex.value=String(Number(editIndex.value)-1);
+  state.mistakes.splice(index,1);save();renderMistakes();return}
  const clear=e.target.closest("#clearAllBtn");
  if(clear){if(confirm("確定要清除所有本機進度、錯題與筆記嗎？")){localStorage.removeItem("actuaryDashV2");location.reload()}return}
  const exp=e.target.closest("#exportBtn");if(exp){const blob=new Blob([JSON.stringify({format:"actuaryDashV2",version:1,checks:state.checks,mistakes:state.mistakes,notes:state.notes},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="actuaryDashV2-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
