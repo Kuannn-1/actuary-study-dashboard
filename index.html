@@ -22,6 +22,7 @@ textarea,input[type=text]{display:block;width:100%;max-width:100%;border:1px sol
 button.action{border:1px solid rgba(255,255,255,.42);border-radius:11px;background:var(--gradient);color:#fff;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 6px 15px rgba(91,103,216,.2);transition:transform .18s,box-shadow .18s}button.action:hover{transform:translateY(-1px);box-shadow:0 9px 20px rgba(91,103,216,.25)}button.action:focus-visible,.tab:focus-visible{outline:3px solid rgba(91,103,216,.35);outline-offset:2px}.danger{background:linear-gradient(120deg,#fff0f3,#ffe2e9)!important;color:#a82d49!important;border:1px solid rgba(216,119,145,.35)!important;box-shadow:0 5px 13px rgba(184,54,80,.1)!important}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid rgba(120,128,170,.18);vertical-align:top}th{font-size:13px;color:var(--muted)}
 .footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+.sync-panel{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;padding:12px 14px;border:1px solid rgba(255,255,255,.8);border-radius:14px;background:rgba(255,255,255,.42);font-size:14px}.sync-panel #syncMessage{flex:1 1 240px}.sync-panel button[hidden]{display:none}.sync-dialog{width:min(480px,calc(100vw - 28px));border:1px solid rgba(255,255,255,.85);border-radius:20px;padding:22px;background:rgba(250,250,255,.94);color:var(--text);box-shadow:0 24px 70px rgba(41,44,90,.25);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.sync-dialog::backdrop{background:rgba(38,42,76,.32);backdrop-filter:blur(4px)}.sync-choice{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.sync-choice button{flex:1 1 170px}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header,.card,.stat,.tab{background:rgba(255,255,255,.9)}}
 @media(max-width:720px){.container{padding:16px 12px 40px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{padding:11px}.stat b{font-size:19px}.phase{grid-template-columns:minmax(0,1fr);gap:7px}.phase .pct{display:none}.row{align-items:flex-start;flex-direction:column;gap:9px}.row>div{width:100%}.row button{max-width:100%}header{padding:22px 17px}h1{font-size:24px}.card{padding:15px}.book{align-items:flex-start}.book .badge{flex:0 0 auto}}
 @media(max-width:380px){.grid{grid-template-columns:1fr 1fr}.stat b{font-size:17px}.tabs{gap:6px}.tab{padding:9px 12px;font-size:14px}}
@@ -38,6 +39,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <div class="stat"><span>目前階段</span><b>基礎補強</b></div>
 <div class="stat"><span>每日目標</span><b>1.5–2h</b></div>
 </div>
+<div class="sync-panel" id="syncPanel"><span id="syncMessage">尚未登入，資料只存在這台裝置</span><button class="action" id="loginBtn">使用 Google 登入同步</button><button class="action" id="logoutBtn" hidden>登出</button></div>
 </header>
 
 <div class="tabs">
@@ -137,6 +139,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 
 <div class="footer">學習計畫是建議路線；實際 SOA syllabus、考試日期與教材版本，報考前請以 SOA 官方資訊為準。</div>
 </div>
+<dialog id="syncConflictDialog" class="sync-dialog"><h2>選擇要使用的資料</h2><p>雲端資料與這台裝置的資料不同。請選擇要保留哪一份；選擇後會同步到另一端。</p><div class="sync-choice"><button class="action" id="useCloudBtn">使用雲端資料</button><button class="action" id="useLocalBtn">用這台裝置資料覆蓋雲端</button></div></dialog>
 
 <script>
 (function(){
@@ -162,10 +165,11 @@ const todayKey=()=>dateKey(new Date());
 function mondayKey(date){const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return dateKey(d)}
 const initialLoad=!state.resetMarkers;
 state.resetMarkers=state.resetMarkers||{daily:todayKey(),weekly:mondayKey(new Date())};
-if(!initialLoad){if(state.resetMarkers.daily!==todayKey()){tasks.engdaily.forEach((_,i)=>delete state.checks['engdaily_'+i]);state.resetMarkers.daily=todayKey()}
- if(state.resetMarkers.weekly!==mondayKey(new Date())){tasks.weekly.forEach((_,i)=>delete state.checks['weekly_'+i]);state.resetMarkers.weekly=mondayKey(new Date())}}
-function save(){try{localStorage.setItem("actuaryDashV2",JSON.stringify(state))}catch(e){}}
-if(initialLoad)save();
+let resetChanged=false;
+if(!initialLoad){if(state.resetMarkers.daily!==todayKey()){tasks.engdaily.forEach((_,i)=>delete state.checks['engdaily_'+i]);state.resetMarkers.daily=todayKey();resetChanged=true}
+ if(state.resetMarkers.weekly!==mondayKey(new Date())){tasks.weekly.forEach((_,i)=>delete state.checks['weekly_'+i]);state.resetMarkers.weekly=mondayKey(new Date());resetChanged=true}}
+function save(){try{localStorage.setItem("actuaryDashV2",JSON.stringify(state))}catch(e){};window.dispatchEvent(new CustomEvent("dashboard-state-changed"))}
+if(initialLoad||resetChanged)save();
 function renderChecks(id){
  const el=document.getElementById(id); if(!el)return;
  el.innerHTML="";
@@ -207,6 +211,7 @@ function showTab(name,btn){
 function updatePhase(){const now=new Date();const y=now.getFullYear(),m=now.getMonth()+1;let phase="基礎補強";
  if(y>2026||y===2026&&m>=9){if(y===2026&&m<=12)phase="基礎補強";else if(y===2027&&m<=5)phase="FM";else if(y===2027&&m<=10)phase="P";else if(y===2027&&m>=11||y===2028&&m<=2)phase="統計＋SRM";else if(y===2028&&m<=7)phase="FAM";else phase="PA"}
  document.querySelector(".grid .stat:nth-child(3) b").textContent=phase;const phases=document.querySelectorAll(".phase");phases.forEach(p=>{if(p.querySelector("b").textContent===phase){document.querySelector("#now h2").textContent="📚 目前階段："+p.querySelector(".badge").textContent;}})}
+window.dashboardSyncBridge={getState:()=>JSON.parse(JSON.stringify(state)),replaceState:(incoming)=>{state={...state,...incoming,checks:incoming.checks&&typeof incoming.checks==="object"?incoming.checks:{},mistakes:Array.isArray(incoming.mistakes)?incoming.mistakes:[],notes:typeof incoming.notes==="string"?incoming.notes:""};try{localStorage.setItem("actuaryDashV2",JSON.stringify(state))}catch(e){};Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();const n=document.getElementById("notesBox");if(n)n.value=state.notes}};
 document.addEventListener("click",function(e){
  const tab=e.target.closest(".tab");
  if(tab){e.preventDefault();showTab(tab.dataset.tab,tab);return}
@@ -229,14 +234,14 @@ document.addEventListener("click",function(e){
   else if(editIndex.value!==""&&Number(editIndex.value)>index)editIndex.value=String(Number(editIndex.value)-1);
   state.mistakes.splice(index,1);save();renderMistakes();return}
  const clear=e.target.closest("#clearAllBtn");
- if(clear){if(confirm("確定要清除所有本機進度、錯題與筆記嗎？")){localStorage.removeItem("actuaryDashV2");location.reload()}return}
+ if(clear){if(confirm("確定要清除所有本機進度、錯題與筆記嗎？")){state={checks:{},mistakes:[],notes:"",resetMarkers:{daily:todayKey(),weekly:mondayKey(new Date())}};save();Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();document.getElementById("notesBox").value="";if(window.dashboardSync?.flush)window.dashboardSync.flush()}return}
  const exp=e.target.closest("#exportBtn");if(exp){const blob=new Blob([JSON.stringify({format:"actuaryDashV2",version:1,checks:state.checks,mistakes:state.mistakes,notes:state.notes},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="actuaryDashV2-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
  const imp=e.target.closest("#importBtn");if(imp){document.getElementById("importFile").click();return}
 });
 document.addEventListener("change",function(e){
  if(e.target.matches('input[type="checkbox"][data-key]')){state.checks[e.target.dataset.key]=e.target.checked;save();updateStats()}
 });
-document.getElementById("importFile").addEventListener("change",async function(){const file=this.files[0];this.value="";if(!file)return;try{const data=JSON.parse(await file.text());if(!data||data.format!=="actuaryDashV2"||!data.checks||typeof data.checks!=="object"||Array.isArray(data.checks)||!Array.isArray(data.mistakes)||!data.mistakes.every(m=>m&&typeof m==="object"&&typeof m.title==="string"&&typeof m.text==="string")||typeof data.notes!=="string")throw new Error("格式不符");if(!confirm("匯入會覆蓋目前勾選、錯題和筆記，確定繼續嗎？"))return;state={...state,checks:data.checks,mistakes:data.mistakes,notes:data.notes};save();location.reload()}catch(err){alert("無法匯入：檔案格式不正確或內容無法讀取。原有資料未變更。")}});
+document.getElementById("importFile").addEventListener("change",async function(){const file=this.files[0];this.value="";if(!file)return;try{const data=JSON.parse(await file.text());if(!data||data.format!=="actuaryDashV2"||!data.checks||typeof data.checks!=="object"||Array.isArray(data.checks)||!Array.isArray(data.mistakes)||!data.mistakes.every(m=>m&&typeof m==="object"&&typeof m.title==="string"&&typeof m.text==="string")||typeof data.notes!=="string")throw new Error("格式不符");if(!confirm("匯入會覆蓋目前勾選、錯題和筆記，確定繼續嗎？"))return;state={...state,checks:data.checks,mistakes:data.mistakes,notes:data.notes};save();Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();document.getElementById("notesBox").value=state.notes}catch(err){alert("無法匯入：檔案格式不正確或內容無法讀取。原有資料未變更。")}});
 document.getElementById("mistakeSearch").addEventListener("input",renderMistakes);
 const notes=document.getElementById("notesBox");
 if(notes){notes.value=state.notes;notes.addEventListener("input",function(){state.notes=this.value;save()})}
@@ -244,6 +249,36 @@ Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();
 updatePhase();const savedTab=localStorage.getItem("actuaryDashV2Tab");if(savedTab&&document.getElementById(savedTab))showTab(savedTab,document.querySelector('[data-tab="'+savedTab+'"]'));
 document.documentElement.dataset.js="ok";
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig={apiKey:"AIzaSyCDCoXijJwlQjPKFwode4mbipi5uoXp0Yc",authDomain:"actuary-study-dashboard.firebaseapp.com",projectId:"actuary-study-dashboard",storageBucket:"actuary-study-dashboard.firebasestorage.app",messagingSenderId:"266626544788",appId:"1:266626544788:web:164061297b0cda4dff7081"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app);
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const message=document.getElementById("syncMessage"),loginBtn=document.getElementById("loginBtn"),logoutBtn=document.getElementById("logoutBtn");
+let currentUser=null,unsubscribe=null,activeUid=null,debounceTimer=null,lastSeenJSON="",pendingLocalJSON="",latestWrite=Promise.resolve(),syncReady=false;
+function showStatus(text){const identity=currentUser&&(currentUser.displayName||currentUser.email);message.textContent=identity?identity+" · "+text:text}
+function setUserUI(user){loginBtn.hidden=!!user;logoutBtn.hidden=!user;if(user)showStatus("正在準備同步…");else showStatus("尚未登入，資料只存在這台裝置")}
+function stateJSON(value=window.dashboardSyncBridge.getState()){const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;return JSON.stringify(sort(value))}
+function cloudDoc(uid){return doc(db,"users",uid)}
+function failOrOffline(error){if(!navigator.onLine||error?.code==="unavailable"){showStatus("離線，變更會在恢復網路後同步");return}showStatus("同步失敗："+(error?.message||"請稍後重試"))}
+async function uploadState(){if(!currentUser)return;if(!navigator.onLine)showStatus("離線，變更會在恢復網路後同步");else showStatus("同步中…");const dashboardState=window.dashboardSyncBridge.getState(),writingJSON=stateJSON(dashboardState);lastSeenJSON=writingJSON;pendingLocalJSON=writingJSON;try{const write=setDoc(cloudDoc(currentUser.uid),{dashboardState,updatedAt:serverTimestamp(),version:1});latestWrite=write.then(()=>{if(pendingLocalJSON===writingJSON)pendingLocalJSON="";if(currentUser&&navigator.onLine&&stateJSON()===writingJSON)showStatus("已同步")}).catch(failOrOffline)}catch(error){failOrOffline(error)}}
+window.dashboardSync={flush:async()=>{clearTimeout(debounceTimer);await uploadState();if(navigator.onLine)await latestWrite}};
+window.addEventListener("dashboard-state-changed",()=>{if(!currentUser||!syncReady)return;clearTimeout(debounceTimer);if(!navigator.onLine)showStatus("離線，變更會在恢復網路後同步");else showStatus("同步中…");debounceTimer=setTimeout(()=>uploadState(),500)});
+function chooseConflict(){const dialog=document.getElementById("syncConflictDialog");return new Promise(resolve=>{const cloud=document.getElementById("useCloudBtn"),local=document.getElementById("useLocalBtn");const done=value=>{cloud.removeEventListener("click",useCloud);local.removeEventListener("click",useLocal);dialog.close();resolve(value)};const useCloud=()=>done("cloud"),useLocal=()=>done("local");cloud.addEventListener("click",useCloud);local.addEventListener("click",useLocal);dialog.addEventListener("cancel",e=>e.preventDefault(),{once:true});dialog.showModal()})}
+function listenForChanges(uid){if(unsubscribe)unsubscribe();unsubscribe=onSnapshot(cloudDoc(uid),{includeMetadataChanges:true},snapshot=>{if(!snapshot.exists()){showStatus("雲端資料不存在，正在上傳本機資料…");uploadState();return}const data=snapshot.data(),cloudState=data.dashboardState;if(!cloudState||typeof cloudState!=="object"){showStatus("同步失敗：雲端資料格式不正確");return}const cloudJSON=stateJSON(cloudState),localJSON=stateJSON();if(pendingLocalJSON&&cloudJSON!==pendingLocalJSON){showStatus("同步中…");return}if(pendingLocalJSON===cloudJSON)pendingLocalJSON="";if(cloudJSON!==localJSON&&cloudJSON!==lastSeenJSON){window.dashboardSyncBridge.replaceState(cloudState);lastSeenJSON=cloudJSON}
+ if(!navigator.onLine)showStatus("離線，變更會在恢復網路後同步");else if(snapshot.metadata.hasPendingWrites)showStatus("同步中…");else if(snapshot.metadata.fromCache)showStatus("正在確認雲端同步狀態…");else showStatus("已同步")
+},error=>failOrOffline(error))}
+async function initializeUserSync(user){currentUser=user;setUserUI(user);if(activeUid===user.uid&&syncReady)return;activeUid=user.uid;syncReady=false;try{const snapshot=await getDoc(cloudDoc(user.uid));if(currentUser?.uid!==user.uid)return;if(!snapshot.exists()){syncReady=true;await uploadState();listenForChanges(user.uid);return}const data=snapshot.data(),cloudState=data.dashboardState;if(!cloudState||typeof cloudState!=="object")throw new Error("雲端資料格式不正確");const cloudJSON=stateJSON(cloudState),localJSON=stateJSON();if(cloudJSON!==localJSON){const choice=await chooseConflict();if(currentUser?.uid!==user.uid)return;if(choice==="cloud"){window.dashboardSyncBridge.replaceState(cloudState);lastSeenJSON=cloudJSON}else await uploadState()}else lastSeenJSON=cloudJSON;syncReady=true;listenForChanges(user.uid)}catch(error){syncReady=false;activeUid=null;failOrOffline(error)}}
+loginBtn.addEventListener("click",async()=>{const provider=new GoogleAuthProvider();try{showStatus("正在開啟 Google 登入…");await signInWithPopup(auth,provider)}catch(error){if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/popup-closed-by-browser"].includes(error?.code)){try{showStatus("正在轉至 Google 登入…");await signInWithRedirect(auth,provider)}catch(redirectError){failOrOffline(redirectError)}}else failOrOffline(error)}});
+logoutBtn.addEventListener("click",async()=>{try{if(navigator.onLine)await window.dashboardSync.flush();else clearTimeout(debounceTimer);await signOut(auth)}catch(error){failOrOffline(error)}});
+window.addEventListener("online",()=>{if(currentUser){if(syncReady)window.dashboardSync.flush();else{activeUid=null;initializeUserSync(currentUser)}}});
+window.addEventListener("offline",()=>{if(currentUser)showStatus("離線，變更會在恢復網路後同步")});
+getRedirectResult(auth).catch(error=>failOrOffline(error));
+onAuthStateChanged(auth,user=>{if(unsubscribe){unsubscribe();unsubscribe=null}clearTimeout(debounceTimer);currentUser=user;activeUid=null;syncReady=false;setUserUI(user);if(user)initializeUserSync(user)});
 </script>
 </body>
 </html>
