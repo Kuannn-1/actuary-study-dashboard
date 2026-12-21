@@ -25,3 +25,12 @@
 Google 登入與 Firestore 需要在 Firebase Console 啟用 Google Authentication provider、設定允許的授權網域，並部署 Firestore Security Rules。規則應限制登入使用者只能讀寫自己的 `users/{uid}` 文件；前端 Firebase 設定中的 API key 是用來識別 Firebase 專案的公開設定，不可用它取代資料庫安全規則。
 
 定期按「匯出 JSON」下載備份檔，並自行保存在安全位置。匯入時選擇備份檔並確認覆蓋；登入狀態下匯入內容也會同步至雲端。格式錯誤的檔案不會清除原有資料。使用「清除所有本機進度」會清空目前儲存的學習資料；登入時也會把空白狀態同步至雲端。
+
+## 加入手機主畫面
+
+網站需透過 HTTPS 開啟，才能安裝並使用離線 App shell。
+
+- **Android Chrome：**開啟網站後，點頁首的「加入主畫面」（若瀏覽器顯示安裝提示），或開啟 Chrome 選單並選擇「安裝應用程式」／「新增至主畫面」。
+- **iPhone Safari：**開啟網站，點「分享」按鈕，再選「加入主畫面」。iPhone Safari 不支援頁面內的安裝提示按鈕，因此會使用 Safari 自己的分享選單。
+
+App shell、manifest 和圖示會離線快取；導覽優先連線，無網路時回到已快取的首頁。Firebase Authentication、Firestore 與 Google 登入請求不會由 service worker 快取。

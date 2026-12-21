@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#eaf0ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="精算 Dashboard">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <title>精算師 2 年學習 Dashboard v2</title>
 <style>
 :root{--bg:#eaf0ff;--glass:rgba(255,255,255,.58);--glass-strong:rgba(255,255,255,.72);--text:#20233a;--muted:#59617a;--line:rgba(255,255,255,.78);--accent:#5b67d8;--good:#168663;--warn:#a96100;--danger:#b93650;--shadow:0 12px 34px rgba(71,71,130,.12);--gradient:linear-gradient(120deg,#5668db 0%,#876bd5 52%,#df77a5 100%)}
@@ -39,7 +45,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <div class="stat"><span>目前階段</span><b>基礎補強</b></div>
 <div class="stat"><span>每日目標</span><b>1.5–2h</b></div>
 </div>
-<div class="sync-panel" id="syncPanel"><span id="syncMessage">尚未登入，資料只存在這台裝置</span><button class="action" id="loginBtn">使用 Google 登入同步</button><button class="action" id="logoutBtn" hidden>登出</button></div>
+<div class="sync-panel" id="syncPanel"><span id="syncMessage">尚未登入，資料只存在這台裝置</span><button class="action" id="loginBtn">使用 Google 登入同步</button><button class="action" id="logoutBtn" hidden>登出</button><button class="action" id="installBtn" hidden>加入主畫面</button></div>
 </header>
 
 <div class="tabs">
@@ -279,6 +285,13 @@ window.addEventListener("online",()=>{if(currentUser){if(syncReady)window.dashbo
 window.addEventListener("offline",()=>{if(currentUser)showStatus("離線，變更會在恢復網路後同步")});
 getRedirectResult(auth).catch(error=>failOrOffline(error));
 onAuthStateChanged(auth,user=>{if(unsubscribe){unsubscribe();unsubscribe=null}clearTimeout(debounceTimer);currentUser=user;activeUid=null;syncReady=false;setUserUI(user);if(user)initializeUserSync(user)});
+</script>
+<script>
+let installPrompt=null;const installBtn=document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;installBtn.hidden=false});
+installBtn.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.hidden=true});
+window.addEventListener("appinstalled",()=>{installPrompt=null;installBtn.hidden=true});
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>registration.update()).catch(error=>console.warn("Service worker registration failed",error)));
 </script>
 </body>
 </html>
