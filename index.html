@@ -47,6 +47,10 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <button class="tab" data-tab="notes">📝 筆記</button>
 </div>
 
+<div class="card">
+<div class="row"><div><b>資料備份</b><div class="muted">匯出勾選狀態、錯題和筆記；匯入會覆蓋目前資料。</div></div><div><button class="action" id="exportBtn">匯出 JSON</button> <button class="action" id="importBtn">匯入 JSON</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></div>
+</div>
+
 <section id="roadmap" class="section active">
 <div class="card">
 <h2>兩年時間軸</h2>
@@ -70,6 +74,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <h2>📚 目前階段：2026/09–12</h2>
 <p>目標：把大一基礎補回來，不急著做高難度精算題。</p>
 <h3>每週學習節奏</h3>
+<p class="muted">本週進度：<b id="weeklyProgress">0%</b></p>
 <div class="checklist" id="weekly"></div>
 <h3>四個月核心清單</h3>
 <div class="checklist" id="foundation"></div>
@@ -99,6 +104,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <p class="muted">不用另外背厚厚的英文單字書；跟著數學一起累積。</p>
 <div class="checklist" id="vocab"></div>
 <h3>每日任務</h3>
+<p class="muted">今日進度：<b id="dailyProgress">0%</b></p>
 <div class="checklist" id="engdaily"></div>
 </div>
 </section>
@@ -108,10 +114,12 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <h2>❌ 錯題本</h2>
 <p class="muted">記錄「為什麼錯」，不要只抄答案。</p>
 <input id="mistakeTitle" type="text" placeholder="題目／章節，例如：條件機率 第12題">
+<input id="mistakeEditIndex" type="hidden">
 <br><br>
 <textarea id="mistakeText" placeholder="錯在哪裡？正確思路是什麼？下次看到什麼關鍵字要想到哪個方法？"></textarea>
 <br><br>
 <button class="action" id="addMistakeBtn">＋加入錯題</button>
+<input id="mistakeSearch" type="text" placeholder="搜尋錯題標題或內容" aria-label="搜尋錯題">
 <div id="mistakeList" style="margin-top:15px"></div>
 </div>
 </section>
@@ -147,7 +155,15 @@ try{const s=JSON.parse(localStorage.getItem("actuaryDashV2")||"null");if(s&&type
 state.checks=state.checks&&typeof state.checks==="object"?state.checks:{};
 state.mistakes=Array.isArray(state.mistakes)?state.mistakes:[];
 state.notes=typeof state.notes==="string"?state.notes:"";
+const dateKey=(d)=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const todayKey=()=>dateKey(new Date());
+function mondayKey(date){const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return dateKey(d)}
+const initialLoad=!state.resetMarkers;
+state.resetMarkers=state.resetMarkers||{daily:todayKey(),weekly:mondayKey(new Date())};
+if(!initialLoad){if(state.resetMarkers.daily!==todayKey()){tasks.engdaily.forEach((_,i)=>delete state.checks['engdaily_'+i]);state.resetMarkers.daily=todayKey()}
+ if(state.resetMarkers.weekly!==mondayKey(new Date())){tasks.weekly.forEach((_,i)=>delete state.checks['weekly_'+i]);state.resetMarkers.weekly=mondayKey(new Date())}}
 function save(){try{localStorage.setItem("actuaryDashV2",JSON.stringify(state))}catch(e){}}
+if(initialLoad)save();
 function renderChecks(id){
  const el=document.getElementById(id); if(!el)return;
  el.innerHTML="";
@@ -160,18 +176,20 @@ function renderChecks(id){
 }
 function updateStats(){
  let total=0,done=0;
- Object.keys(tasks).forEach(k=>{total+=tasks[k].length;tasks[k].forEach((_,i)=>{if(state.checks[k+"_"+i])done++})});
+ ["milestones","foundation","vocab"].forEach(k=>{total+=tasks[k].length;tasks[k].forEach((_,i)=>{if(state.checks[k+"_"+i])done++})});
  const o=document.getElementById("overall"),d=document.getElementById("done");
  if(o)o.textContent=Math.round(done/total*100)+"%"; if(d)d.textContent=done;
+ const pct=(k)=>Math.round(tasks[k].filter((_,i)=>state.checks[k+"_"+i]).length/tasks[k].length*100)+"%";
+ document.getElementById("weeklyProgress").textContent=pct("weekly");document.getElementById("dailyProgress").textContent=pct("engdaily");
 }
 function renderMistakes(){
  const el=document.getElementById("mistakeList");if(!el)return;el.innerHTML="";
- state.mistakes.forEach((m,i)=>{
+ state.mistakes.filter(m=>{const q=document.getElementById("mistakeSearch").value.trim().toLocaleLowerCase();return !q||((m.title||"")+" "+(m.text||"")).toLocaleLowerCase().includes(q)}).forEach(m=>{const i=state.mistakes.indexOf(m);
   const box=document.createElement("div");box.className="card";
   const row=document.createElement("div");row.className="row";
   const b=document.createElement("b");b.textContent=m.title;
-  const btn=document.createElement("button");btn.type="button";btn.className="action danger";btn.dataset.delete=i;btn.textContent="刪除";
-  row.append(b,btn);
+  const actions=document.createElement("span");const edit=document.createElement("button");edit.type="button";edit.className="action";edit.dataset.edit=i;edit.textContent="編輯";
+  const btn=document.createElement("button");btn.type="button";btn.className="action danger";btn.dataset.delete=i;btn.textContent="刪除";actions.append(edit,btn);row.append(b,actions);
   const p=document.createElement("p");p.textContent=m.text;
   const sm=document.createElement("small");sm.className="muted";sm.textContent=m.date;
   box.append(row,p,sm);el.appendChild(box);
@@ -182,7 +200,11 @@ function showTab(name,btn){
  document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
  if(btn)btn.classList.add("active");
  const s=document.getElementById(name);if(s)s.classList.add("active");
+ localStorage.setItem("actuaryDashV2Tab",name);
 }
+function updatePhase(){const now=new Date();const y=now.getFullYear(),m=now.getMonth()+1;let phase="基礎補強";
+ if(y>2026||y===2026&&m>=9){if(y===2026&&m<=12)phase="基礎補強";else if(y===2027&&m<=5)phase="FM";else if(y===2027&&m<=10)phase="P";else if(y===2027&&m>=11||y===2028&&m<=2)phase="統計＋SRM";else if(y===2028&&m<=7)phase="FAM";else phase="PA"}
+ document.querySelector(".grid .stat:nth-child(3) b").textContent=phase;const phases=document.querySelectorAll(".phase");phases.forEach(p=>{if(p.querySelector("b").textContent===phase){document.querySelector("#now h2").textContent="📚 目前階段："+p.querySelector(".badge").textContent;}})}
 document.addEventListener("click",function(e){
  const tab=e.target.closest(".tab");
  if(tab){e.preventDefault();showTab(tab.dataset.tab,tab);return}
@@ -192,20 +214,27 @@ document.addEventListener("click",function(e){
   const t=document.getElementById("mistakeTitle"),x=document.getElementById("mistakeText");
   const title=t?t.value.trim():"",text=x?x.value.trim():"";
   if(!title&&!text){alert("請先輸入題目／章節或錯題內容。");return}
-  state.mistakes.unshift({title:title||"未命名錯題",text:text||"",date:new Date().toLocaleDateString("zh-TW")});
-  if(t)t.value="";if(x)x.value="";save();renderMistakes();showTab("mistakes",document.querySelector('[data-tab="mistakes"]'));return
+  const ix=document.getElementById("mistakeEditIndex").value;
+  if(ix!=="")state.mistakes[Number(ix)]={...state.mistakes[Number(ix)],title:title||"未命名錯題",text:text||""};else state.mistakes.unshift({title:title||"未命名錯題",text:text||"",date:new Date().toLocaleDateString("zh-TW")});
+  document.getElementById("mistakeEditIndex").value="";add.textContent="＋加入錯題";if(t)t.value="";if(x)x.value="";save();renderMistakes();showTab("mistakes",document.querySelector('[data-tab="mistakes"]'));return
  }
+ const edit=e.target.closest("[data-edit]");if(edit){const m=state.mistakes[Number(edit.dataset.edit)];document.getElementById("mistakeTitle").value=m.title;document.getElementById("mistakeText").value=m.text;document.getElementById("mistakeEditIndex").value=edit.dataset.edit;document.getElementById("addMistakeBtn").textContent="儲存錯題";return}
  const del=e.target.closest("[data-delete]");
  if(del){state.mistakes.splice(Number(del.dataset.delete),1);save();renderMistakes();return}
  const clear=e.target.closest("#clearAllBtn");
  if(clear){if(confirm("確定要清除所有本機進度、錯題與筆記嗎？")){localStorage.removeItem("actuaryDashV2");location.reload()}return}
+ const exp=e.target.closest("#exportBtn");if(exp){const blob=new Blob([JSON.stringify({format:"actuaryDashV2",version:1,checks:state.checks,mistakes:state.mistakes,notes:state.notes},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="actuaryDashV2-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
+ const imp=e.target.closest("#importBtn");if(imp){document.getElementById("importFile").click();return}
 });
 document.addEventListener("change",function(e){
  if(e.target.matches('input[type="checkbox"][data-key]')){state.checks[e.target.dataset.key]=e.target.checked;save();updateStats()}
 });
+document.getElementById("importFile").addEventListener("change",async function(){const file=this.files[0];this.value="";if(!file)return;try{const data=JSON.parse(await file.text());if(!data||data.format!=="actuaryDashV2"||!data.checks||typeof data.checks!=="object"||Array.isArray(data.checks)||!Array.isArray(data.mistakes)||!data.mistakes.every(m=>m&&typeof m==="object"&&typeof m.title==="string"&&typeof m.text==="string")||typeof data.notes!=="string")throw new Error("格式不符");if(!confirm("匯入會覆蓋目前勾選、錯題和筆記，確定繼續嗎？"))return;state={...state,checks:data.checks,mistakes:data.mistakes,notes:data.notes};save();location.reload()}catch(err){alert("無法匯入：檔案格式不正確或內容無法讀取。原有資料未變更。")}});
+document.getElementById("mistakeSearch").addEventListener("input",renderMistakes);
 const notes=document.getElementById("notesBox");
 if(notes){notes.value=state.notes;notes.addEventListener("input",function(){state.notes=this.value;save()})}
 Object.keys(tasks).forEach(renderChecks);renderMistakes();updateStats();
+updatePhase();const savedTab=localStorage.getItem("actuaryDashV2Tab");if(savedTab&&document.getElementById(savedTab))showTab(savedTab,document.querySelector('[data-tab="'+savedTab+'"]'));
 document.documentElement.dataset.js="ok";
 })();
 </script>
